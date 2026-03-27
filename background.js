@@ -5,7 +5,17 @@ chrome.action.onClicked.addListener(async (tab) => {
     return;
   }
 
-  await chrome.tabs.sendMessage(tab.id, { type: "SHEETAI_TOGGLE_SIDEBAR" });
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: "SHEETAI_TOGGLE_SIDEBAR" });
+  } catch (error) {
+    // Content script not ready yet, inject it first
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ["content.js"]
+    });
+    // Try again after injection
+    await chrome.tabs.sendMessage(tab.id, { type: "SHEETAI_TOGGLE_SIDEBAR" });
+  }
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -28,6 +38,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const runtimeErr = chrome.runtime.lastError;
       if (runtimeErr) {
         sendResponse({ ok: false, error: runtimeErr.message });
+        return;
+      }
+      // Check if the content script returned an error
+      if (response && typeof response === 'object' && response.ok === false) {
+        sendResponse({ ok: false, error: response.error || "Content script operation failed" });
         return;
       }
       sendResponse({ ok: true, data: response });

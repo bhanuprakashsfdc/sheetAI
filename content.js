@@ -1,7 +1,11 @@
 const SIDEBAR_ID = "sheetai-sidebar-root";
 const SIDEBAR_WIDTH = 420;
 
+console.log("SheetAI: Content script loaded");
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  console.log("SheetAI: Received message:", message?.type);
+  
   if (message?.type === "SHEETAI_TOGGLE_SIDEBAR") {
     toggleSidebar();
     sendResponse({ ok: true });
@@ -14,9 +18,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message?.type === "SHEETAI_WRITE_ROWS") {
+    console.log("SheetAI: Writing rows:", message.rows);
     writeRowsToActiveSheet(message.rows || [], message.options || {})
-      .then((result) => sendResponse(result))
-      .catch((error) => sendResponse({ ok: false, error: error.message }));
+      .then((result) => {
+        console.log("SheetAI: Write result:", result);
+        sendResponse(result);
+      })
+      .catch((error) => {
+        console.error("SheetAI: Write error:", error);
+        sendResponse({ ok: false, error: error.message });
+      });
     return true;
   }
 });
@@ -89,12 +100,19 @@ async function writeRowsToActiveSheet(rows, options) {
     return { ok: false, error: "No rows to write" };
   }
 
+  console.log("SheetAI: Attempting to write", rows.length, "rows to sheet");
+
   const anchorCell = document.querySelector("div[role='gridcell'][aria-selected='true']");
   if (!anchorCell) {
+    console.error("SheetAI: No selected cell found");
     return { ok: false, error: "Select a starting cell in Google Sheets before running write_to_sheet." };
   }
 
+  console.log("SheetAI: Found anchor cell, clicking...");
   anchorCell.click();
+
+  // Wait for the cell to be fully selected
+  await delay(200);
 
   const formulaInput =
     document.querySelector("textarea[aria-label='Formula bar']") ||
@@ -102,14 +120,19 @@ async function writeRowsToActiveSheet(rows, options) {
     document.querySelector("textarea.docs-texteventtarget-iframe");
 
   if (!formulaInput) {
+    console.error("SheetAI: Could not find formula input");
     return { ok: false, error: "Could not find formula input. Google Sheets DOM may have changed." };
   }
+
+  console.log("SheetAI: Found formula input, writing rows...");
 
   const rowDelay = Number(options.rowDelayMs ?? 90);
   const colDelay = Number(options.colDelayMs ?? 30);
 
   for (let r = 0; r < rows.length; r += 1) {
     const row = rows[r] || [];
+    console.log(`SheetAI: Writing row ${r + 1}/${rows.length}:`, row);
+    
     for (let c = 0; c < row.length; c += 1) {
       const value = row[c] == null ? "" : String(row[c]);
       setFormulaValue(formulaInput, value);
@@ -124,6 +147,7 @@ async function writeRowsToActiveSheet(rows, options) {
     }
   }
 
+  console.log("SheetAI: Successfully wrote", rows.length, "rows");
   return { ok: true, insertedRows: rows.length };
 }
 
@@ -135,9 +159,22 @@ function setFormulaValue(input, value) {
 }
 
 function dispatchKey(target, key) {
+  // Map key to proper code value for keyboard events
+  const codeMap = {
+    'Enter': 'Enter',
+    'Tab': 'Tab',
+    'ArrowUp': 'ArrowUp',
+    'ArrowDown': 'ArrowDown',
+    'ArrowLeft': 'ArrowLeft',
+    'ArrowRight': 'ArrowRight',
+    'Escape': 'Escape',
+    'Backspace': 'Backspace',
+    'Delete': 'Delete'
+  };
+  
   const eventInit = {
     key,
-    code: key,
+    code: codeMap[key] || key,
     bubbles: true,
     cancelable: true,
     composed: true
