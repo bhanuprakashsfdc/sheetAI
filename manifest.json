@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "SheetAI Agent",
+  "version": "1.0.0",
+  "description": "Autonomous AI data agent for Google Sheets (PLAN → EXECUTE → WRITE).",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "tabs",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://openrouter.ai/*",
+    "https://docs.google.com/spreadsheets/*",
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Toggle SheetAI Sidebar"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://docs.google.com/spreadsheets/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "sidebar.html",
+        "sidebar.js",
+        "styles.css",
+        "agent.js",
+        "tools.js",
+        "sheets.js"
+      ],
+      "matches": [
+        "https://docs.google.com/spreadsheets/*"
+      ]
+    }
+  ]
+}
