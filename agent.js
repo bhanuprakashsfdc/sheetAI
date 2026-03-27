@@ -8,7 +8,13 @@ import {
   writeToSheet
 } from "./tools.js";
 
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const API_ENDPOINTS = {
+  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  openai: "https://api.openai.com/v1/chat/completions",
+  anthropic: "https://api.anthropic.com/v1/messages",
+  grok: "https://api.x.ai/v1/chat/completions"
+};
+
 const DEFAULT_MODEL = "openai/gpt-4o-mini";
 
 const PLANNER_SYSTEM_PROMPT = `You are an AI data agent that controls a spreadsheet.
@@ -53,12 +59,13 @@ const TOOL_HANDLERS = {
 };
 
 export class AgentRunner {
-  constructor({ apiKey, tabId, onLog, onPlan, model = DEFAULT_MODEL }) {
+  constructor({ apiKey, tabId, onLog, onPlan, model = DEFAULT_MODEL, provider = "openrouter" }) {
     this.apiKey = apiKey;
     this.tabId = tabId;
     this.onLog = onLog;
     this.onPlan = onPlan;
     this.model = model;
+    this.provider = provider;
     this.abortController = new AbortController();
   }
 
@@ -68,6 +75,9 @@ export class AgentRunner {
 
   async run(prompt, existingPlan = null) {
     this.assertReady();
+
+    // Create a new AbortController for each run to allow multiple executions
+    this.abortController = new AbortController();
 
     const context = {
       tabId: this.tabId,
@@ -135,20 +145,46 @@ export class AgentRunner {
   }
 
   async callLlm(userPrompt, { json = false, systemPrompt = PLANNER_SYSTEM_PROMPT } = {}) {
-    const response = await fetch(OPENROUTER_URL, {
-      method: "POST",
-      headers: {
+    const apiUrl = API_ENDPOINTS[this.provider] || API_ENDPOINTS.openrouter;
+    
+    // Prepare request body based on provider
+    let requestBody;
+    let headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${this.apiKey}`
+    };
+    
+    if (this.provider === "anthropic") {
+      // Anthropic uses a different API format
+      requestBody = {
+        model: this.model,
+        max_tokens: 4096,
+        system: systemPrompt,
+        messages: [
+          { role: "user", content: userPrompt }
+        ]
+      };
+      headers = {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${this.apiKey}`
-      },
-      body: JSON.stringify({
+        "x-api-key": this.apiKey,
+        "anthropic-version": "2023-06-01"
+      };
+    } else {
+      // OpenAI-compatible format (OpenRouter, OpenAI, Grok)
+      requestBody = {
         model: this.model,
         response_format: json ? { type: "json_object" } : undefined,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ]
-      }),
+      };
+    }
+    
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify(requestBody),
       signal: this.abortController.signal
     });
 
@@ -157,12 +193,17 @@ export class AgentRunner {
       throw new Error(payload?.error?.message || "LLM request failed");
     }
 
-    return payload?.choices?.[0]?.message?.content || "";
+    // Extract content based on provider
+    if (this.provider === "anthropic") {
+      return payload?.content?.[0]?.text || "";
+    } else {
+      return payload?.choices?.[0]?.message?.content || "";
+    }
   }
 
   assertReady() {
     if (!this.apiKey) {
-      throw new Error("Missing OpenRouter API key.");
+      throw new Error(`Missing ${this.provider} API key.`);
     }
     if (!this.tabId) {
       throw new Error("No active Google Sheets tab detected.");

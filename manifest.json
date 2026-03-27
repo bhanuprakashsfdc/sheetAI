@@ -3,6 +3,11 @@
   "name": "SheetAI Agent",
   "version": "1.0.0",
   "description": "Autonomous AI data agent for Google Sheets (PLAN → EXECUTE → WRITE).",
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
   "permissions": [
     "storage",
     "activeTab",
@@ -12,6 +17,9 @@
   ],
   "host_permissions": [
     "https://openrouter.ai/*",
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://api.x.ai/*",
     "https://docs.google.com/spreadsheets/*",
     "https://*/*",
     "http://*/*"
@@ -45,7 +53,7 @@
         "sheets.js"
       ],
       "matches": [
-        "https://docs.google.com/spreadsheets/*"
+        "https://docs.google.com/*"
       ]
     }
   ]

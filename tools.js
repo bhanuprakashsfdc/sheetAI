@@ -133,6 +133,10 @@ export async function writeToSheet({ includeHeaders = true } = {}, context) {
   }
 
   const payload = includeHeaders ? rows : rows.slice(1);
+  if (payload.length === 0) {
+    throw new Error("No data rows to write. Check your data and includeHeaders setting.");
+  }
+  
   const result = await writeRows(context.tabId, payload, {});
   if (!result?.ok) {
     throw new Error(result?.error || "write_to_sheet failed");

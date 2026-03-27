@@ -17,10 +17,33 @@
       </header>
 
       <section class="panel settings">
-        <label class="label" for="apiKey">OpenRouter API Key</label>
+        <label class="label" for="providerSelect">API Provider</label>
         <div class="settings__row">
-          <input id="apiKey" type="password" placeholder="sk-or-..." autocomplete="off" />
+          <select id="providerSelect" class="select">
+            <option value="openrouter">OpenRouter</option>
+            <option value="openai">OpenAI (ChatGPT)</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="grok">Grok (xAI)</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="panel settings">
+        <label class="label" for="apiKey">API Key</label>
+        <div class="settings__row">
+          <input id="apiKey" type="password" placeholder="Enter your API key" autocomplete="off" />
+          <button id="toggleKeyVisibility" class="btn btn--ghost" title="Show/Hide key">👁️</button>
           <button id="saveKey" class="btn">Save</button>
+        </div>
+      </section>
+
+      <section class="panel settings">
+        <label class="label" for="modelSelect">Model</label>
+        <div class="settings__row">
+          <select id="modelSelect" class="select">
+            <option value="">Loading models...</option>
+          </select>
+          <button id="refreshModels" class="btn btn--ghost" title="Refresh models">🔄</button>
         </div>
       </section>
 
